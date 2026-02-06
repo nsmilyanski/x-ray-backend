@@ -1,0 +1,38 @@
+####
+# This Dockerfile builds a native container for the X-ray backend application.
+# Note: Python/TensorFlow integration may require JVM mode for better compatibility.
+####
+
+FROM quay.io/quarkus/ubi-quarkus-native-image:22.3-java17 AS build
+COPY --chown=quarkus:quarkus mvnw /code/mvnw
+COPY --chown=quarkus:quarkus .mvn /code/.mvn
+COPY --chown=quarkus:quarkus pom.xml /code/
+USER quarkus
+WORKDIR /code
+RUN ./mvnw -B org.apache.maven.plugins:maven-dependency-plugin:3.2.0:go-offline
+COPY src /code/src
+RUN ./mvnw package -Pnative
+
+FROM quay.io/quarkus/quarkus-micro-image:2.0
+
+# Install Python and required packages for ML inference
+USER root
+RUN microdnf install -y python3 python3-pip && \
+    microdnf clean all && \
+    pip3 install --no-cache-dir \
+    tensorflow==2.13.0 \
+    numpy==1.24.3 \
+    Pillow==10.0.0
+
+# Create directories
+RUN mkdir -p /opt/ml-models /work/uploads && \
+    chown -R 1001:1001 /opt/ml-models /work/uploads
+
+USER 1001
+
+WORKDIR /work/
+COPY --from=build /code/target/*-runner /work/application
+
+EXPOSE 3001
+
+CMD ["./application", "-Dquarkus.http.host=0.0.0.0"]

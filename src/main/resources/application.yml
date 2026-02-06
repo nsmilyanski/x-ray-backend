@@ -1,0 +1,274 @@
+# Quarkus X-Ray Classification Backend Configuration
+
+# Server Configuration
+quarkus:
+  # Application name and version
+  application:
+    name: xray-classification-backend
+    version: 1.0.0
+  
+  # HTTP Configuration
+  http:
+    port: 3001
+    cors:
+      ~: true
+      origins: "http://localhost:3000,http://localhost:3001,http://127.0.0.1:3000"
+      headers: "accept,authorization,content-type,x-requested-with"
+      methods: "GET,PUT,POST,DELETE,OPTIONS"
+      access-control-max-age: 86400
+  
+  # Database Configuration
+  datasource:
+    db-kind: h2
+    username: xray
+    password: xray
+    jdbc:
+      url: jdbc:h2:mem:xraydb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+      driver: org.h2.Driver
+    reactive:
+      url: "vertx-reactive:h2:mem://localhost/xraydb"
+  
+  # Hibernate Configuration
+  hibernate-orm:
+    database:
+      generation: drop-and-create
+    log:
+      sql: true
+    dialect: org.hibernate.dialect.H2Dialect
+  
+  # Flyway Configuration
+  flyway:
+    migrate-at-start: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  
+  # Security Configuration
+  security:
+    users:
+      embedded:
+        enabled: false
+  
+  # OIDC/Keycloak Configuration
+  oidc:
+    enabled: false  # Set to true when Keycloak is available
+    auth-server-url: http://localhost:8080/realms/xray
+    client-id: xray-backend
+    credentials:
+      secret: your-client-secret
+    tls:
+      verification: none
+    token:
+      issuer: http://localhost:8080/realms/xray
+    roles:
+      source: accesstoken
+  
+  # File Upload Configuration
+  http:
+    limits:
+      max-body-size: 50M
+    body:
+      multipart:
+        file-content-types: "image/*"
+  
+  # REST Client Configuration
+  rest-client:
+    ml-service:
+      url: http://localhost:5000
+      scope: jakarta.inject.Singleton
+      read-timeout: 30000
+      connect-timeout: 5000
+  
+  # OpenAPI Configuration
+  smallrye-openapi:
+    info-title: X-Ray Classification API
+    info-version: 1.0.0
+    info-description: REST API for X-Ray image classification using CNN models
+    info-contact-email: support@xray-platform.com
+    info-license-name: MIT
+    servers: "http://localhost:3001"
+  
+  # Health Configuration
+  smallrye-health:
+    ui:
+      enable: true
+      root-path: /health-ui
+  
+  # Metrics Configuration
+  micrometer:
+    binder:
+      http-server:
+        enabled: true
+      jvm:
+        enabled: true
+      system:
+        enabled: true
+  
+  # Logging Configuration
+  log:
+    console:
+      enable: true
+      format: "%d{HH:mm:ss} %-5p [%c{2.}] (%t) %s%e%n"
+      level: INFO
+    category:
+      "com.xray": DEBUG
+      "org.hibernate.SQL": DEBUG
+      "org.hibernate.type.descriptor.sql": TRACE
+    file:
+      enable: false
+
+# Reactive Messaging Configuration
+mp:
+  messaging:
+    incoming:
+      ml-requests:
+        connector: smallrye-in-memory
+        merge: true
+      ml-responses:
+        connector: smallrye-in-memory
+        merge: true
+    outgoing:
+      ml-requests:
+        connector: smallrye-in-memory
+      ml-responses:
+        connector: smallrye-in-memory
+
+# Redis Configuration
+quarkus:
+  redis:
+    hosts: redis://localhost:6379
+    timeout: 10s
+    max-pool-size: 20
+  
+  # Native Configuration
+  native:
+    additional-build-args: "-H:+ReportExceptionStackTraces"
+
+# Application-specific Configuration
+app:
+  # File storage configuration
+  file-storage:
+    base-path: "./uploads"
+    max-file-size: 50MB
+    allowed-types: "image/png,image/jpeg,image/jpg,image/tiff,image/dicom"
+  
+  # ML Model Configuration
+  ml:
+    # Model Management
+    model-path: "../cnn_model.h5"
+    model-backup-path: "./models/backup"
+    model-metadata-path: "./models/metadata"
+    model-warming-enabled: true
+    
+    # Python Integration
+    python-script-path: "./ml/predict.py"
+    python-service-url: "http://localhost:5000"
+    use-python-service: true
+    use-real-model: true
+    request-timeout-seconds: 30
+    max-workers: 4
+    inference-timeout: 30000
+    health-check-interval: 300
+    
+    # Image Processing
+    image-size: 224
+    max-image-size: 50MB
+    quality-enhancement-enabled: true
+    
+    # Preprocessing Configuration
+    preprocessing-cache-enabled: true
+    preprocessing-cache-path: "./cache/preprocessing"
+    
+    # Async Processing
+    async:
+      max-concurrent-requests: 10
+      request-timeout: 60000
+      retry-attempts: 3
+      batch-size: 5
+    
+    # Caching Configuration
+    cache:
+      enabled: true
+      local:
+        max-size: 1000
+        expire-after-access: 1h
+      redis:
+        expire-after: 24h
+      image-similarity-threshold: 0.95
+      confidence-threshold: 0.8
+    
+    # Performance Monitoring
+    performance-monitoring-enabled: true
+    
+    # Pathology Classes
+    pathology-classes:
+      - "No Finding"
+      - "Atelectasis"
+      - "Cardiomegaly"
+      - "Effusion"
+      - "Infiltration"
+      - "Mass"
+      - "Nodule"
+      - "Pneumonia"
+      - "Pneumothorax"
+      - "Consolidation"
+      - "Edema"
+      - "Emphysema"
+      - "Fibrosis"
+      - "Pleural_Thickening"
+      - "Hernia"
+  
+  # Security Configuration
+  security:
+    jwt:
+      issuer: xray-platform
+      secret: "your-jwt-secret-key-should-be-at-least-256-bits-long-for-security"
+      expiration: 86400 # 24 hours in seconds
+    bcrypt:
+      rounds: 12
+
+# Development Profile
+"%dev":
+  quarkus:
+    log:
+      category:
+        "com.xray": DEBUG
+        "root": INFO
+    live-reload:
+      enabled: true
+
+# Test Profile  
+"%test":
+  quarkus:
+    datasource:
+      jdbc:
+        url: jdbc:h2:mem:test;DB_CLOSE_DELAY=-1
+    hibernate-orm:
+      database:
+        generation: drop-and-create
+    log:
+      category:
+        "com.xray": DEBUG
+        "root": WARN
+
+# Production Profile
+"%prod":
+  quarkus:
+    datasource:
+      db-kind: postgresql
+      jdbc:
+        url: jdbc:postgresql://localhost:5432/xraydb
+      username: ${DB_USERNAME:xray}
+      password: ${DB_PASSWORD:xray}
+    hibernate-orm:
+      database:
+        generation: update
+    log:
+      category:
+        "root": INFO
+        "com.xray": INFO
+    oidc:
+      enabled: true
+  app:
+    security:
+      jwt:
+        secret: ${JWT_SECRET}

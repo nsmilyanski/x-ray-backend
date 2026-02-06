@@ -1,0 +1,214 @@
+version: '3.8'
+
+services:
+  # Enhanced X-ray Backend with ML optimization
+  xray-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.jvm
+    container_name: xray-backend-enhanced
+    ports:
+      - "3001:3001"
+      - "8080:8080"  # Health check UI
+    environment:
+      # Database Configuration
+      - QUARKUS_DATASOURCE_JDBC_URL=jdbc:postgresql://postgres:5432/xraydb
+      - QUARKUS_DATASOURCE_USERNAME=xray
+      - QUARKUS_DATASOURCE_PASSWORD=xray123
+      
+      # Redis Configuration
+      - QUARKUS_REDIS_HOSTS=redis://redis:6379
+      
+      # ML Configuration
+      - APP_ML_MODEL_PATH=/app/models/cnn_model.h5
+      - APP_ML_PYTHON_SCRIPT_PATH=/app/ml/predict.py
+      - APP_ML_MAX_WORKERS=4
+      - APP_ML_INFERENCE_TIMEOUT=30000
+      
+      # File Storage
+      - APP_FILE_STORAGE_BASE_PATH=/app/uploads
+      - APP_FILE_STORAGE_MAX_FILE_SIZE=50MB
+      
+      # Performance Configuration
+      - APP_ML_ASYNC_MAX_CONCURRENT_REQUESTS=10
+      - APP_ML_CACHE_ENABLED=true
+      - APP_ML_PREPROCESSING_ENABLED=true
+      - APP_ML_PERFORMANCE_MONITORING_ENABLED=true
+      
+      # JVM Configuration for ML workloads
+      - JAVA_OPTS=-Xmx4g -Xms2g -XX:+UseG1GC -XX:MaxGCPauseMillis=200
+    volumes:
+      - xray_uploads:/app/uploads
+      - xray_models:/app/models
+      - xray_cache:/app/cache
+      - xray_ml_scripts:/app/ml
+      - ../cnn_model.h5:/app/models/cnn_model.h5:ro
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - xray_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001/q/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: xray-postgres
+    environment:
+      - POSTGRES_DB=xraydb
+      - POSTGRES_USER=xray
+      - POSTGRES_PASSWORD=xray123
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - xray_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U xray -d xraydb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis for ML Response Caching
+  redis:
+    image: redis:7-alpine
+    container_name: xray-redis
+    command: redis-server --appendonly yes --maxmemory 1gb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - xray_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # ML Model Server (Optional - for dedicated ML processing)
+  ml-server:
+    build:
+      context: ./ml-server
+      dockerfile: Dockerfile
+    container_name: xray-ml-server
+    environment:
+      - MODEL_PATH=/models/cnn_model.h5
+      - WORKERS=2
+      - MAX_BATCH_SIZE=8
+      - INFERENCE_TIMEOUT=30
+    volumes:
+      - xray_models:/models
+      - ../cnn_model.h5:/models/cnn_model.h5:ro
+    ports:
+      - "5000:5000"
+    networks:
+      - xray_network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 2G
+
+  # Monitoring and Metrics
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: xray-prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=200h'
+      - '--web.enable-lifecycle'
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - xray_network
+    restart: unless-stopped
+
+  # Grafana for Visualization
+  grafana:
+    image: grafana/grafana:latest
+    container_name: xray-grafana
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources
+    ports:
+      - "3000:3000"
+    networks:
+      - xray_network
+    restart: unless-stopped
+
+  # Redis Commander for Redis Management
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: xray-redis-commander
+    environment:
+      - REDIS_HOSTS=local:redis:6379
+    ports:
+      - "8081:8081"
+    networks:
+      - xray_network
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  # pgAdmin for Database Management
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: xray-pgadmin
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=admin@xray.com
+      - PGADMIN_DEFAULT_PASSWORD=admin123
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    ports:
+      - "8082:80"
+    networks:
+      - xray_network
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+networks:
+  xray_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  xray_uploads:
+    driver: local
+  xray_models:
+    driver: local
+  xray_cache:
+    driver: local
+  xray_ml_scripts:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+  pgadmin_data:
+    driver: local

@@ -1,0 +1,37 @@
+*
+!target/*-runner
+!target/*-runner.jar
+!target/lib/*
+!target/quarkus-app/*
+
+# Include necessary files
+!src/
+!pom.xml
+
+# Exclude unnecessary files
+.git/
+.mvn/
+target/maven-archiver/
+target/maven-status/
+target/surefire-reports/
+target/generated-sources/
+target/generated-test-sources/
+target/test-classes/
+
+# IDE files
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.temp

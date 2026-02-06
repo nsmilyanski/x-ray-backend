@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  # X-ray Backend API
+  xray-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.jvm
+    ports:
+      - "3001:3001"
+    environment:
+      - QUARKUS_PROFILE=prod
+      - QUARKUS_DATASOURCE_JDBC_URL=jdbc:postgresql://postgres:5432/xraydb
+      - QUARKUS_DATASOURCE_USERNAME=xray
+      - QUARKUS_DATASOURCE_PASSWORD=xray123
+      - APP_FILE_STORAGE_BASE_PATH=/deployments/uploads
+      - APP_ML_MODEL_PATH=/opt/ml-models/cnn_model.h5
+    volumes:
+      - ./uploads:/deployments/uploads
+      - ../cnn_model.h5:/opt/ml-models/cnn_model.h5:ro
+    depends_on:
+      - postgres
+    networks:
+      - xray-network
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=xraydb
+      - POSTGRES_USER=xray
+      - POSTGRES_PASSWORD=xray123
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - xray-network
+
+  # Keycloak (Optional - for production authentication)
+  keycloak:
+    image: quay.io/keycloak/keycloak:22.0
+    environment:
+      - KEYCLOAK_ADMIN=admin
+      - KEYCLOAK_ADMIN_PASSWORD=admin123
+      - KC_DB=postgres
+      - KC_DB_URL=jdbc:postgresql://postgres:5432/keycloak
+      - KC_DB_USERNAME=keycloak
+      - KC_DB_PASSWORD=keycloak123
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
+    command: 
+      - start-dev
+    networks:
+      - xray-network
+
+volumes:
+  postgres_data:
+
+networks:
+  xray-network:
+    driver: bridge

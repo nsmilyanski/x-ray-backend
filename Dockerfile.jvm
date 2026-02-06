@@ -1,0 +1,44 @@
+####
+# This Dockerfile builds a JVM-based container for the X-ray backend application.
+# It includes Python and TensorFlow for ML model inference.
+####
+
+FROM registry.access.redhat.com/ubi8/openjdk-17-runtime:1.18
+
+ENV LANGUAGE='en_US:en'
+
+# Install Python and required packages for ML inference
+USER root
+RUN microdnf install -y python3 python3-pip && \
+    microdnf clean all
+
+# Install Python dependencies for ML model
+RUN pip3 install --no-cache-dir \
+    tensorflow==2.13.0 \
+    numpy==1.24.3 \
+    Pillow==10.0.0
+
+# Create directory for ML model
+RUN mkdir -p /opt/ml-models
+
+# Switch back to jboss user
+USER 185
+
+# Copy the JAR file
+COPY target/quarkus-app/lib/ /deployments/lib/
+COPY target/quarkus-app/*.jar /deployments/
+COPY target/quarkus-app/app/ /deployments/app/
+COPY target/quarkus-app/quarkus/ /deployments/quarkus/
+
+# Create uploads directory
+USER root
+RUN mkdir -p /deployments/uploads && chown -R 185:185 /deployments/uploads
+USER 185
+
+EXPOSE 3001
+
+# Set environment variables
+ENV JAVA_OPTS="-Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager"
+ENV JAVA_APP_JAR="/deployments/quarkus-run.jar"
+
+ENTRYPOINT [ "/opt/jboss/container/java/run/run-java.sh" ]

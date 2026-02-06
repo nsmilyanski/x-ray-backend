@@ -1,0 +1,125 @@
+{
+  "dashboard": {
+    "id": null,
+    "title": "X-Ray ML System Dashboard",
+    "tags": ["xray", "ml", "health"],
+    "timezone": "browser",
+    "panels": [
+      {
+        "id": 1,
+        "title": "ML Inference Response Time",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(ml_inference_duration_seconds_sum[5m]) / rate(ml_inference_duration_seconds_count[5m])",
+            "legendFormat": "Average Response Time"
+          }
+        ],
+        "yAxes": [
+          {
+            "unit": "s",
+            "label": "Response Time"
+          }
+        ],
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "id": 2,
+        "title": "ML Success Rate",
+        "type": "singlestat",
+        "targets": [
+          {
+            "expr": "rate(ml_inference_success_total[5m]) / rate(ml_inference_total[5m]) * 100",
+            "legendFormat": "Success Rate %"
+          }
+        ],
+        "valueName": "current",
+        "unit": "percent",
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 12,
+          "y": 0
+        }
+      },
+      {
+        "id": 3,
+        "title": "Cache Hit Rate",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(ml_cache_hits_total[5m]) / rate(ml_cache_requests_total[5m]) * 100",
+            "legendFormat": "Cache Hit Rate %"
+          }
+        ],
+        "gridPos": {
+          "h": 8,
+          "w": 24,
+          "x": 0,
+          "y": 8
+        }
+      },
+      {
+        "id": 4,
+        "title": "Active ML Workers",
+        "type": "singlestat",
+        "targets": [
+          {
+            "expr": "ml_active_workers",
+            "legendFormat": "Active Workers"
+          }
+        ],
+        "gridPos": {
+          "h": 4,
+          "w": 6,
+          "x": 0,
+          "y": 16
+        }
+      },
+      {
+        "id": 5,
+        "title": "Pending ML Requests",
+        "type": "singlestat",
+        "targets": [
+          {
+            "expr": "ml_pending_requests",
+            "legendFormat": "Pending Requests"
+          }
+        ],
+        "gridPos": {
+          "h": 4,
+          "w": 6,
+          "x": 6,
+          "y": 16
+        }
+      },
+      {
+        "id": 6,
+        "title": "Memory Usage",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "jvm_memory_used_bytes / jvm_memory_max_bytes * 100",
+            "legendFormat": "Memory Usage %"
+          }
+        ],
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 12,
+          "y": 16
+        }
+      }
+    ],
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "refresh": "10s"
+  }
+}
